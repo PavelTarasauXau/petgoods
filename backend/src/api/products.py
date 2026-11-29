@@ -1,6 +1,15 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    HTTPException,
+    Path,
+    Query,
+    Request,
+    Response,
+    status,
+)
 from sqlalchemy import BigInteger, func, literal, or_, select, true, update
 from sqlalchemy.orm import aliased
 
@@ -16,6 +25,7 @@ from src.schemas.products import (
     ProductQuery,
     ProductResponse,
 )
+from src.services.catalog_cache import CatalogCache
 
 router = APIRouter(
     prefix="/api/products",
@@ -25,6 +35,13 @@ router = APIRouter(
 )
 
 ProductId = Annotated[int, Path(ge=1, le=2_147_483_647)]
+
+
+def get_catalog_cache(request: Request) -> CatalogCache | None:
+    return getattr(request.app.state, "catalog_cache", None)
+
+
+Cache = Annotated[CatalogCache | None, Depends(get_catalog_cache)]
 
 
 def product_not_found() -> HTTPException:
@@ -44,10 +61,7 @@ def product_order(product, query: ProductQuery):
     return (column.desc() if query.order == "desc" else column.asc(), product.id.asc())
 
 
-@router.get("")
-async def list_products(
-    query: Annotated[ProductQuery, Query()], session: Session
-) -> ProductPage:
+async def query_products(query: ProductQuery, session: Session) -> ProductPage:
     conditions = [Product.deleted_at.is_(None)]
     if query.search:
         escaped = query.search.replace("/", "//").replace("%", "/%").replace("_", "/_")
@@ -100,6 +114,37 @@ async def list_products(
     )
 
 
+@router.get(
+    "",
+    responses={
+        200: {
+            "headers": {
+                "X-Cache": {
+                    "description": "Whether the catalog page was read from Redis",
+                    "schema": {"type": "string", "enum": ["HIT", "MISS"]},
+                }
+            }
+        }
+    },
+)
+async def list_products(
+    query: Annotated[ProductQuery, Query()],
+    session: Session,
+    response: Response,
+    cache: Cache,
+) -> ProductPage:
+    key, cached = await cache.lookup(query) if cache is not None else (None, None)
+    if cached is not None:
+        response.headers["X-Cache"] = "HIT"
+        return cached
+
+    page = await query_products(query, session)
+    if cache is not None and key is not None:
+        await cache.store(key, page)
+    response.headers["X-Cache"] = "MISS"
+    return page
+
+
 @router.get("/{product_id}")
 async def get_product(product_id: ProductId, session: Session) -> ProductResponse:
     product = await session.scalar(
@@ -113,18 +158,22 @@ async def get_product(product_id: ProductId, session: Session) -> ProductRespons
 @router.post(
     "", status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_admin)]
 )
-async def create_product(payload: ProductCreate, session: Session) -> ProductResponse:
+async def create_product(
+    payload: ProductCreate, session: Session, cache: Cache
+) -> ProductResponse:
     product = Product(**database_values(payload.model_dump()))
     session.add(product)
     await session.flush()
     result = ProductResponse.model_validate(product)
     await session.commit()
+    if cache is not None:
+        await cache.invalidate()
     return result
 
 
 @router.patch("/{product_id}", dependencies=[Depends(require_admin)])
 async def update_product(
-    product_id: ProductId, payload: ProductPatch, session: Session
+    product_id: ProductId, payload: ProductPatch, session: Session, cache: Cache
 ) -> ProductResponse:
     if not payload:
         raise HTTPException(
@@ -140,6 +189,8 @@ async def update_product(
         raise product_not_found()
     result = ProductResponse.model_validate(product)
     await session.commit()
+    if cache is not None:
+        await cache.invalidate()
     return result
 
 
@@ -148,7 +199,9 @@ async def update_product(
     status_code=status.HTTP_204_NO_CONTENT,
     dependencies=[Depends(require_admin)],
 )
-async def delete_product(product_id: ProductId, session: Session) -> Response:
+async def delete_product(
+    product_id: ProductId, session: Session, cache: Cache
+) -> Response:
     deleted_id = await session.scalar(
         update(Product)
         .where(Product.id == product_id, Product.deleted_at.is_(None))
@@ -158,4 +211,6 @@ async def delete_product(product_id: ProductId, session: Session) -> Response:
     if deleted_id is None:
         raise product_not_found()
     await session.commit()
+    if cache is not None:
+        await cache.invalidate()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

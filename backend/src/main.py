@@ -7,17 +7,25 @@ from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
+
 from src.api.auth import router as auth_router
 from src.api.products import router as products_router
+from src.core.config import settings
 from src.core.database import Session, engine
+from src.services.catalog_cache import CatalogCache
 
 
 @asynccontextmanager
-async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+    cache = CatalogCache(settings.REDIS_URL.get_secret_value())
+    application.state.catalog_cache = cache
     try:
         yield
     finally:
-        await engine.dispose()
+        try:
+            await cache.aclose()
+        finally:
+            await engine.dispose()
 
 
 app = FastAPI(title="PawsStore API", lifespan=lifespan)

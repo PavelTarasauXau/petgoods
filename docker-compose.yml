@@ -29,6 +29,7 @@ services:
         required: false
     environment:
       DATABASE_URL: postgresql+asyncpg://postgres:5432
+      REDIS_URL: redis://redis:6379/0
       PGUSER: ${POSTGRES_USER:?Set POSTGRES_USER in the root .env}
       PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the root .env}
       PGDATABASE: ${POSTGRES_DB:?Set POSTGRES_DB in the root .env}

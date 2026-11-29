@@ -12,6 +12,7 @@ class Settings(BaseSettings):
 
     DATABASE_URL: str
     DB_ECHO: bool = False
+    REDIS_URL: SecretStr = SecretStr("redis://127.0.0.1:6379/0")
     JWT_SECRET: SecretStr | None = Field(default=None, min_length=32)
     JWT_ACCESS_TOKEN_MINUTES: int = Field(default=30, gt=0)
 
