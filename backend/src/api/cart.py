@@ -5,7 +5,7 @@ from fastapi import APIRouter, HTTPException, Path, Response, status
 from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
 
-from src.api.auth import CurrentUser
+from src.api.auth import CurrentCustomer
 from src.api.database_route import DatabaseRoute
 from src.core.database import Session
 from src.models import Cart, CartItem, Product, PromoCode
@@ -23,7 +23,11 @@ router = APIRouter(
     prefix="/api/cart",
     tags=["cart"],
     route_class=DatabaseRoute,
-    responses={503: {"description": "Database unavailable"}},
+    responses={
+        401: {"description": "Authentication required"},
+        403: {"description": "Customer role required"},
+        503: {"description": "Database unavailable"},
+    },
 )
 
 CartItemId = Annotated[int, Path(ge=1, le=2_147_483_647)]
@@ -112,14 +116,14 @@ async def save_and_read_cart(session: Session, cart_id: int) -> CartResponse:
 
 
 @router.get("")
-async def get_cart(user: CurrentUser, session: Session) -> CartResponse:
+async def get_cart(user: CurrentCustomer, session: Session) -> CartResponse:
     cart_id = await get_or_create_cart_id(session, user.id)
     return await save_and_read_cart(session, cart_id)
 
 
 @router.post("/items")
 async def add_item(
-    payload: AddCartItem, user: CurrentUser, session: Session
+    payload: AddCartItem, user: CurrentCustomer, session: Session
 ) -> CartResponse:
     cart_id = await get_or_create_cart_id(session, user.id, lock=True)
     item = await session.scalar(
@@ -140,7 +144,10 @@ async def add_item(
 
 @router.patch("/items/{item_id}")
 async def update_item(
-    item_id: CartItemId, payload: UpdateCartItem, user: CurrentUser, session: Session
+    item_id: CartItemId,
+    payload: UpdateCartItem,
+    user: CurrentCustomer,
+    session: Session,
 ) -> CartResponse:
     cart_id = await lock_owned_cart(session, user.id)
     item = await session.scalar(
@@ -155,7 +162,7 @@ async def update_item(
 
 @router.delete("/items/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_item(
-    item_id: CartItemId, user: CurrentUser, session: Session
+    item_id: CartItemId, user: CurrentCustomer, session: Session
 ) -> Response:
     cart_id = await lock_owned_cart(session, user.id)
     deleted_id = await session.scalar(
@@ -171,7 +178,7 @@ async def delete_item(
 
 @router.post("/apply-promo")
 async def apply_promo(
-    payload: ApplyPromo, user: CurrentUser, session: Session
+    payload: ApplyPromo, user: CurrentCustomer, session: Session
 ) -> PromoResponse:
     promo = await session.scalar(
         select(PromoCode).where(

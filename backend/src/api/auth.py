@@ -153,6 +153,17 @@ async def require_admin(user: CurrentUser) -> User:
     return user
 
 
+async def require_customer(user: CurrentUser) -> User:
+    if user.role != UserRole.CUSTOMER:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="Customer role required"
+        )
+    return user
+
+
+CurrentCustomer = Annotated[User, Depends(require_customer)]
+
+
 @router.get("/me")
 async def me(user: CurrentUser) -> UserResponse:
     return UserResponse.model_validate(user)

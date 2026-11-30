@@ -53,7 +53,8 @@ def product(cart_client: TestClient, admin_credentials):
     return response.json()["id"], admin
 
 
-def test_cart_requires_authentication(cart_client: TestClient):
+def test_cart_requires_customer_role(cart_client: TestClient, admin_credentials):
+    admin = login(cart_client, admin_credentials)
     for method, url, body in (
         ("GET", CART, None),
         ("POST", ITEMS, {"product_id": 1}),
@@ -63,6 +64,8 @@ def test_cart_requires_authentication(cart_client: TestClient):
     ):
         response = cart_client.request(method, url, json=body)
         assert response.status_code == 401
+        response = cart_client.request(method, url, json=body, headers=admin)
+        assert response.status_code == 403
 
 
 def test_cart_creates_once_and_manages_quantities(cart_client, customer, product):
@@ -102,22 +105,19 @@ def test_cart_creates_once_and_manages_quantities(cart_client, customer, product
 
 
 def test_cart_items_are_private(cart_client, customer, product):
-    product_id, admin = product
+    product_id, _ = product
     owner_cart = cart_client.post(
         ITEMS, headers=customer, json={"product_id": product_id}
     ).json()
     item_url = f"{ITEMS}/{owner_cart['items'][0]['id']}"
     other = register_customer(cart_client, "another-customer@example.com")
-    for headers in (other, admin):
-        their_cart = cart_client.get(CART, headers=headers).json()
-        assert their_cart["items"] == [] and their_cart["id"] != owner_cart["id"]
-        assert (
-            cart_client.patch(
-                item_url, headers=headers, json={"quantity": 3}
-            ).status_code
-            == 404
-        )
-        assert cart_client.delete(item_url, headers=headers).status_code == 404
+    their_cart = cart_client.get(CART, headers=other).json()
+    assert their_cart["items"] == [] and their_cart["id"] != owner_cart["id"]
+    assert (
+        cart_client.patch(item_url, headers=other, json={"quantity": 3}).status_code
+        == 404
+    )
+    assert cart_client.delete(item_url, headers=other).status_code == 404
     assert cart_client.get(CART, headers=customer).json() == owner_cart
 
 
