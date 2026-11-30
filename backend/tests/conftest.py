@@ -32,11 +32,12 @@ def database_app(
     )
 
     from src.api.auth import router as auth_router
+    from src.api.cart import router as cart_router
     from src.api.products import router as products_router
     from src.core.config import settings
     from src.core.database import get_async_session
     from src.core.security import hash_password
-    from src.models import User, UserRole
+    from src.models import PromoCode, User, UserRole
 
     monkeypatch.setattr(settings, "JWT_SECRET", SecretStr(jwt_secret))
     test_engine = create_async_engine(database_url)
@@ -59,6 +60,14 @@ def database_app(
                             role=UserRole.ADMIN,
                         )
                     )
+                    session.add_all(
+                        [
+                            PromoCode(code="SAVE10", discount_percentage=10),
+                            PromoCode(
+                                code="INACTIVE", discount_percentage=25, is_active=False
+                            ),
+                        ]
+                    )
 
                 async def test_session():
                     async with sessions() as session:
@@ -75,4 +84,5 @@ def database_app(
     application = FastAPI(lifespan=lifespan)
     application.include_router(auth_router)
     application.include_router(products_router)
+    application.include_router(cart_router)
     return application

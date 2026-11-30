@@ -9,6 +9,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from src.api.auth import router as auth_router
+from src.api.cart import router as cart_router
 from src.api.products import router as products_router
 from src.core.config import settings
 from src.core.database import Session, engine
@@ -31,6 +32,7 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(title="PawsStore API", lifespan=lifespan)
 app.include_router(auth_router)
 app.include_router(products_router)
+app.include_router(cart_router)
 app.mount(
     "/media",
     StaticFiles(directory=Path(__file__).resolve().parents[1] / "media"),
