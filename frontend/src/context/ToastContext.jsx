@@ -20,9 +20,9 @@ export function ToastProvider({ children }) {
     setToast((previous) => ({ ...previous, isVisible: false }));
   }, []);
 
-  const showToast = useCallback((message) => {
+  const showToast = useCallback((message, kind = "success") => {
     clearTimeout(toastTimerRef.current);
-    setToast({ message, isVisible: true });
+    setToast({ message, kind, isVisible: true });
 
     toastTimerRef.current = setTimeout(() => {
       setToast((previous) => ({ ...previous, isVisible: false }));
@@ -40,6 +40,7 @@ export function ToastProvider({ children }) {
       <CartToast
         isVisible={toast.isVisible}
         message={toast.message}
+        kind={toast.kind}
         onClose={hideToast}
       />
     </ToastContext.Provider>

@@ -22,5 +22,6 @@ export async function requestJson(
     error.status = response.status;
     throw error;
   }
+  if (response.status === 204) return null;
   return response.json();
 }

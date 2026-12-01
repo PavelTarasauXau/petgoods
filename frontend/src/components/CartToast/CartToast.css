@@ -51,6 +51,10 @@
   color: #111827;
 }
 
+.cart-toast__icon--error {
+  background: #a62a20;
+}
+
 .cart-toast__close {
   flex-shrink: 0;
   border: none;

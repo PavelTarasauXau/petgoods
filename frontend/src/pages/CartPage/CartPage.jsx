@@ -1,4 +1,4 @@
-import { useState } from "react";
+﻿import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useCart } from "../../context/useCart";
 import RequestStatus from "../../components/RequestStatus/RequestStatus";
@@ -10,43 +10,55 @@ import locationIcon from "../../assets/location.png";
 import binIcon from "../../assets/bin.png";
 import bagIcon from "../../assets/bag.png";
 
-const TAX_RATE = 0.08;
 const FREE_SHIPPING_MIN = 50;
 
 function CartPage() {
   const {
     items,
+    mode,
     cartLoading,
     cartLoadFailed,
+    cartBusy,
     retryCartLoad,
-    increment,
-    decrement,
-    removeItem,
+    changeQuantity,
     totalItemCount,
     subtotal,
-    promoCode,
-    promoDiscountRate,
+    promo,
+    promoNotice,
     applyPromo,
   } = useCart();
   const [promoInput, setPromoInput] = useState("");
   const [promoError, setPromoError] = useState(null);
+  const [cartError, setCartError] = useState(null);
+  const isCustomer = mode === "customer";
+  const qualifiesFreeShipping = Number(subtotal) >= FREE_SHIPPING_MIN;
 
-  const tax = subtotal * TAX_RATE;
-  const beforeDiscount = subtotal + tax;
-  const discount = beforeDiscount * promoDiscountRate;
-  const discountPercent = Math.round(promoDiscountRate * 100);
-  const orderTotal = beforeDiscount - discount;
-  const qualifiesFreeShipping = subtotal >= FREE_SHIPPING_MIN;
+  async function updateQuantity(itemId, quantity) {
+    setCartError(null);
+    const result = await changeQuantity(itemId, quantity);
+    if (result && !result.ok) setCartError(result.message);
+  }
 
-  function handlePromoApply(event) {
+  async function handlePromoApply(event) {
     event.preventDefault();
-    if (promoInput.trim() === "") return;
-    if (applyPromo(promoInput)) {
-      setPromoInput("");
-      setPromoError(null);
-      return;
-    }
-    setPromoError("Invalid promo code");
+    const code = promoInput.trim();
+    if (!code) return;
+    setPromoError(null);
+    const result = await applyPromo(code);
+    if (result?.ok) setPromoInput("");
+    else if (result) setPromoError(result.message);
+  }
+
+  if (mode === "admin") {
+    return (
+      <div className="cart-page cart-page--empty">
+        <div className="container cart-page__empty-inner">
+          <h1 className="cart-page__empty-title">Cart for customers</h1>
+          <p className="cart-page__empty-text">Use a customer account to shop with a cart.</p>
+          <Link to="/account" className="cart-page__empty-cta">Account</Link>
+        </div>
+      </div>
+    );
   }
 
   if (cartLoading || cartLoadFailed) {
@@ -79,18 +91,23 @@ function CartPage() {
               ›
             </span>
           </Link>
+          {mode === "guest" && (
+            <Link className="cart-page__login-link" to="/login" state={{ returnTo: "/cart" }}>
+              Log in to view your account cart
+            </Link>
+          )}
         </div>
       </div>
     );
   }
 
   return (
-    <div className="cart-page">
+    <div className="cart-page" aria-busy={Boolean(cartBusy)}>
       <div className="cart-page__topbar">
         <div className="container cart-page__container">
           <header className="cart-page__header">
             <div>
-              <h1 className="cart-page__title">Shopping Bag</h1>
+              <h1 className="cart-page__title">{isCustomer ? "Shopping Bag" : "Guest Bag"}</h1>
               <p className="cart-page__subtitle">
                 {pluralizeItems(totalItemCount)} ready for checkout
               </p>
@@ -135,7 +152,7 @@ function CartPage() {
               </span>
             ) : (
               <span className="cart-page__shipping-hint">
-                Add {formatPrice(FREE_SHIPPING_MIN - subtotal)} more
+                Add {formatPrice(FREE_SHIPPING_MIN - Number(subtotal))} more
               </span>
             )}
           </div>
@@ -143,79 +160,85 @@ function CartPage() {
       </div>
 
       <div className="container cart-page__container cart-page__content">
+        {cartError && <p className="cart-page__request-error" role="alert">{cartError}</p>}
         <div className="cart-page__grid">
           <ul className="cart-page__items">
-            {items.map(({ product, quantity }) => {
-              const lineTotal = product.price * quantity;
+            {items.map(({ id, product, quantity, available, line_total }) => (
+              <li key={id} className="cart-line">
+                <Link
+                  to={`/product/${product.id}`}
+                  className="cart-line__image-link"
+                >
+                  <img
+                    src={product.images[0]}
+                    alt=""
+                    className="cart-line__thumb"
+                  />
+                </Link>
 
-              return (
-                <li key={product.id} className="cart-line">
+                <div className="cart-line__main">
                   <Link
                     to={`/product/${product.id}`}
-                    className="cart-line__image-link"
+                    className="cart-line__title-link"
                   >
-                    <img
-                      src={product.image}
-                      alt=""
-                      className="cart-line__thumb"
-                    />
+                    <h2 className="cart-line__title">{product.title}</h2>
                   </Link>
 
-                  <div className="cart-line__main">
-                    <Link
-                      to={`/product/${product.id}`}
-                      className="cart-line__title-link"
-                    >
-                      <h2 className="cart-line__title">{product.title}</h2>
-                    </Link>
+                  <p className="cart-line__category">{product.category}</p>
+                  {!available && <p className="cart-line__unavailable">Unavailable</p>}
 
-                    <p className="cart-line__category">{product.category}</p>
+                  <div className="cart-line__row">
+                    <div className="cart-line__qty">
+                      <button
+                        type="button"
+                        className="cart-line__qty-btn"
+                        onClick={() => updateQuantity(
+                          id,
+                          !available && product.stock_quantity > 0
+                            ? Math.min(quantity - 1, product.stock_quantity)
+                            : quantity - 1,
+                        )}
+                        disabled={cartBusy}
+                        aria-label="Decrease quantity"
+                      >
+                        −
+                      </button>
 
-                    <div className="cart-line__row">
-                      <div className="cart-line__qty">
-                        <button
-                          type="button"
-                          className="cart-line__qty-btn"
-                          onClick={() => decrement(product.id)}
-                          aria-label="Decrease quantity"
-                        >
-                          −
-                        </button>
+                      <span className="cart-line__qty-value">{quantity}</span>
 
-                        <span className="cart-line__qty-value">{quantity}</span>
+                      <button
+                        type="button"
+                        className="cart-line__qty-btn"
+                        onClick={() => updateQuantity(id, quantity + 1)}
+                        disabled={cartBusy || !available || (isCustomer && quantity >= product.stock_quantity)}
+                        aria-label="Increase quantity"
+                      >
+                        +
+                      </button>
+                    </div>
 
-                        <button
-                          type="button"
-                          className="cart-line__qty-btn"
-                          onClick={() => increment(product.id)}
-                          aria-label="Increase quantity"
-                        >
-                          +
-                        </button>
-                      </div>
-
-                      <div className="cart-line__prices">
-                        <span className="cart-line__line-total">
-                          {formatPrice(lineTotal)}
-                        </span>
-                        <span className="cart-line__each">
-                          {formatPrice(product.price)} each
-                        </span>
-                      </div>
+                    <div className="cart-line__prices">
+                      <span className="cart-line__line-total">
+                        {formatPrice(line_total)}
+                      </span>
+                      <span className="cart-line__each">
+                        {formatPrice(product.price)} each
+                      </span>
                     </div>
                   </div>
+                </div>
 
-                  <button
-                    type="button"
-                    className="cart-line__remove"
-                    onClick={() => removeItem(product.id)}
-                    aria-label={`Remove ${product.title}`}
-                  >
-                    <img src={binIcon} alt="" />
-                  </button>
-                </li>
-              );
-            })}
+                <button
+                  type="button"
+                  className="cart-line__remove"
+                  onClick={() => updateQuantity(id, 0)}
+                  disabled={cartBusy}
+                  aria-label={`Remove ${product.title}`}
+                >
+                  <img src={binIcon} alt="" />
+                </button>
+              </li>
+            ))}
           </ul>
 
           <aside className="cart-summary">
@@ -226,44 +249,52 @@ function CartPage() {
               </p>
             </div>
 
-            <div className="cart-summary__promo-label">
-              <span className="cart-summary__promo-label-icon">
-                <img src={labelIcon} alt="" />
-              </span>
-              <span>Promo Code</span>
-            </div>
-
-            <form className="cart-summary__promo" onSubmit={handlePromoApply}>
-              <input
-                type="text"
-                className="cart-summary__promo-input"
-                placeholder="Enter code"
-                value={promoInput}
-                onChange={(e) => {
-                  setPromoInput(e.target.value);
-                  setPromoError(null);
-                }}
-                aria-invalid={Boolean(promoError)}
-                aria-describedby={promoError ? "promo-error" : undefined}
-              />
-              <button type="submit" className="cart-summary__promo-btn">
-                Apply
-              </button>
-            </form>
-
-            {promoError && (
-              <p
-                id="promo-error"
-                className="cart-summary__promo-error"
-                role="alert"
-              >
-                {promoError}
+            {isCustomer ? (
+              <>
+                <label className="cart-summary__promo-label" htmlFor="cart-promo">
+                  <span className="cart-summary__promo-label-icon">
+                    <img src={labelIcon} alt="" />
+                  </span>
+                  <span>Promo Code</span>
+                </label>
+                <form className="cart-summary__promo" onSubmit={handlePromoApply}>
+                  <input
+                    id="cart-promo"
+                    type="text"
+                    className="cart-summary__promo-input"
+                    placeholder="Enter code"
+                    maxLength={50}
+                    value={promoInput}
+                    disabled={cartBusy}
+                    onChange={(e) => {
+                      setPromoInput(e.target.value);
+                      setPromoError(null);
+                    }}
+                    aria-invalid={Boolean(promoError)}
+                    aria-describedby={promoError ? "promo-error" : undefined}
+                  />
+                  <button type="submit" className="cart-summary__promo-btn" disabled={cartBusy}>
+                    Apply
+                  </button>
+                </form>
+              </>
+            ) : (
+              <p className="cart-page__guest-note">
+                  This bag is saved on this device. <Link to="/login" state={{ returnTo: "/cart" }}>
+                  Log in to use your account cart and apply a promo code.
+                </Link>
               </p>
             )}
 
-            {promoCode && (
+            {(promoError || promoNotice) && (
+              <p id="promo-error" className="cart-summary__promo-error" role="alert">
+                {promoError || promoNotice}
+              </p>
+            )}
+
+            {promo && (
               <p className="cart-summary__promo-ok">
-                Promo {promoCode} applied ({discountPercent}% off)
+                Promo {promo.code} applied ({promo.discount_percentage}% off)
               </p>
             )}
 
@@ -273,21 +304,16 @@ function CartPage() {
                 <dd>{formatPrice(subtotal)}</dd>
               </div>
 
-              <div className="cart-summary__row">
-                <dt>Tax ({TAX_RATE * 100}%)</dt>
-                <dd>{formatPrice(tax)}</dd>
-              </div>
-
-              {promoCode && (
+              {promo && (
                 <div className="cart-summary__row cart-summary__row--muted">
-                  <dt>Discount ({discountPercent}%)</dt>
-                  <dd>−{formatPrice(discount)}</dd>
+                  <dt>Discount ({promo.discount_percentage}%)</dt>
+                  <dd>−{formatPrice(promo.discount)}</dd>
                 </div>
               )}
 
               <div className="cart-summary__row cart-summary__row--total">
                 <dt>Total</dt>
-                <dd>{formatPrice(orderTotal)}</dd>
+                <dd>{formatPrice(promo?.total ?? subtotal)}</dd>
               </div>
             </dl>
 

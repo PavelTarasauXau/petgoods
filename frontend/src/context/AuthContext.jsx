@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { getCurrentUser, loginAccount } from "../api/auth";
 import { AuthContext } from "./useAuth";
 
@@ -94,6 +94,10 @@ export function AuthProvider({ children }) {
     setSession(SIGNED_OUT);
   }
 
+  const invalidateSession = useCallback((expiredToken) => {
+    setSession((current) => (current.token === expiredToken ? SIGNED_OUT : current));
+  }, []);
+
   function retrySession() {
     setSession((current) => ({ ...current, error: false }));
     setVerificationAttempt((attempt) => attempt + 1);
@@ -101,7 +105,7 @@ export function AuthProvider({ children }) {
 
   return (
     <AuthContext.Provider
-      value={{ token, user, sessionError: error, signIn, signOut, retrySession }}
+      value={{ token, user, sessionError: error, signIn, signOut, retrySession, invalidateSession }}
     >
       {children}
     </AuthContext.Provider>

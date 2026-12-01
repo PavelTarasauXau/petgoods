@@ -51,11 +51,13 @@ function ProductPage() {
 }
 
 function ProductDetails({ product, relatedProducts }) {
-  const { addItem } = useCart();
+  const { addItem, mode, cartBusy, cartLoading } = useCart();
   const [quantity, setQuantity] = useState(1);
   const [specsOpen, setSpecsOpen] = useState(false);
 
   const stars = getStars(product.rating);
+  const canShop = mode === "customer" || mode === "guest";
+  const maxQuantity = Math.min(MAX_QUANTITY, product.stock_quantity);
 
   function handleAddToCart() {
     addItem(product, quantity);
@@ -66,7 +68,7 @@ function ProductDetails({ product, relatedProducts }) {
   }
 
   function increaseQty() {
-    setQuantity((q) => Math.min(MAX_QUANTITY, q + 1));
+    setQuantity((q) => Math.min(maxQuantity, q + 1));
   }
 
   return (
@@ -145,39 +147,46 @@ function ProductDetails({ product, relatedProducts }) {
               <p className="product-page__description">{product.description}</p>
             </section>
 
-            <div className="product-page__qty-row">
-              <span className="product-page__qty-label">Quantity:</span>
+            {canShop && maxQuantity > 0 && (
+              <div className="product-page__qty-row">
+                <span className="product-page__qty-label">Quantity:</span>
 
-              <div className="product-page__qty">
-                <button
-                  type="button"
-                  className="product-page__qty-btn"
-                  onClick={decreaseQty}
-                  aria-label="Decrease quantity"
-                >
-                  −
-                </button>
+                <div className="product-page__qty">
+                  <button
+                    type="button"
+                    className="product-page__qty-btn"
+                    onClick={decreaseQty}
+                    disabled={quantity === 1}
+                    aria-label="Decrease quantity"
+                  >
+                    −
+                  </button>
 
-                <span className="product-page__qty-value">{quantity}</span>
+                  <span className="product-page__qty-value">{quantity}</span>
 
-                <button
-                  type="button"
-                  className="product-page__qty-btn"
-                  onClick={increaseQty}
-                  aria-label="Increase quantity"
-                >
-                  +
-                </button>
+                  <button
+                    type="button"
+                    className="product-page__qty-btn"
+                    onClick={increaseQty}
+                    disabled={quantity >= maxQuantity}
+                    aria-label="Increase quantity"
+                  >
+                    +
+                  </button>
+                </div>
               </div>
-            </div>
+            )}
 
-            <button
-              type="button"
-              className="product-page__add-btn"
-              onClick={handleAddToCart}
-            >
-              Add to Cart
-            </button>
+            {canShop && (
+              <button
+                type="button"
+                className="product-page__add-btn"
+                onClick={handleAddToCart}
+                disabled={quantity > maxQuantity || cartBusy || cartLoading}
+              >
+                {maxQuantity === 0 ? "Out of stock" : "Add to Cart"}
+              </button>
+            )}
 
             {product.specs?.length > 0 && (
               <section className="product-page__specs">

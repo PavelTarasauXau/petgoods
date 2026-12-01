@@ -186,9 +186,14 @@
   pointer-events: auto; /*шоб кнопка работала*/
 }
 
-.product-card__cart-btn:hover {
+.product-card__cart-btn:hover:not(:disabled) {
   transform: scale(1.08);
   background: #e06d00;
+}
+
+.product-card__cart-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
 }
 
 .product-card__cart-btn:focus-visible {
