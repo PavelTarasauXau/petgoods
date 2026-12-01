@@ -3,9 +3,9 @@
   "description": "Soft-sided pet carrier approved for airline cabin use. Features mesh panels for ventilation, padded shoulder strap, and collapsible design for easy storage. Interior fleece pad provides comfort. Meets TSA requirements for in-cabin pet travel.",
   "price": 54.99,
   "images": [
-    "http://127.0.0.1:8000/media/products/travel-carrier/main.jpg",
-    "http://127.0.0.1:8000/media/products/travel-carrier/angle.jpg",
-    "http://127.0.0.1:8000/media/products/travel-carrier/detail.jpg"
+    "https://weutzotmqibadvhvkngx.supabase.co/storage/v1/object/public/product-images/travel-carrier/main.jpg",
+    "https://weutzotmqibadvhvkngx.supabase.co/storage/v1/object/public/product-images/travel-carrier/angle.jpg",
+    "https://weutzotmqibadvhvkngx.supabase.co/storage/v1/object/public/product-images/travel-carrier/detail.jpg"
   ],
   "rating": 4,
   "category": "Travel & Carriers",
