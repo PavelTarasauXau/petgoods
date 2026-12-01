@@ -24,7 +24,11 @@ function CatalogToolbar({
         >
           ☰ Filters
         </button>
-        <p className="catalog-toolbar__count">{productsCount} products</p>
+        {productsCount !== undefined && (
+          <p className="catalog-toolbar__count" aria-live="polite">
+            {productsCount} {productsCount === 1 ? "product" : "products"}
+          </p>
+        )}
       </div>
       <div className="catalog-toolbar__sort">
         <span>Sort by:</span>
@@ -32,6 +36,7 @@ function CatalogToolbar({
           value={sortBy}
           onChange={(e) => onSortChange(e.target.value)}
           className="catalog-toolbar__select"
+          aria-label="Sort products"
         >
           {SORT_OPTIONS.map((option) => (
             <option key={option.value} value={option.value}>

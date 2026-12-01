@@ -1,0 +1,14 @@
+.request-status {
+  padding: 24px 0;
+  color: #42506a;
+}
+
+.request-status button {
+  margin-top: 12px;
+  padding: 8px 16px;
+  color: #14213d;
+  background: #fff;
+  border: 1px solid #dbe0e8;
+  border-radius: 8px;
+  cursor: pointer;
+}

@@ -47,7 +47,7 @@
   position: absolute;
   top: 14px;
   right: 14px;
-  background: #ff7a00;
+  background: var(--brand-orange);
   color: #ffffff;
   font-size: 15px;
   font-weight: 600;
@@ -178,7 +178,7 @@
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  background: #ff7a00;
+  background: var(--brand-orange);
   cursor: pointer;
   user-select: none;
   transition: transform 0.2s ease;
@@ -186,9 +186,14 @@
   pointer-events: auto; /*шоб кнопка работала*/
 }
 
-.product-card__cart-btn:hover {
+.product-card__cart-btn:hover:not(:disabled) {
   transform: scale(1.08);
   background: #e06d00;
+}
+
+.product-card__cart-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
 }
 
 .product-card__cart-btn:focus-visible {
