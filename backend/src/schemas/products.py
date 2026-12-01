@@ -76,6 +76,7 @@ class ProductQuery(BaseModel):
     min_price: Price | None = None
     max_price: Price | None = None
     min_rating: Rating | None = None
+    category: Category | None = None
     sort_by: Literal["price", "title"] = "title"
     order: Literal["asc", "desc"] = "asc"
 

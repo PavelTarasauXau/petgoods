@@ -20,10 +20,15 @@ Copy-Item .env.example .env
 docker compose up --build -d --wait
 ```
 
+Compose запускает PostgreSQL, Redis, FastAPI и Vite. Магазин доступен на
+[`127.0.0.1:5173`](http://127.0.0.1:5173). Vite перенаправляет запросы к
+`/api` и `/media` в FastAPI по внутренней сети Docker.
+
 Сервис `app` ждёт готовности PostgreSQL и Redis, применяет миграции
 Alembic и запускает FastAPI. Swagger открывается на
 [`127.0.0.1:8000/docs`](http://127.0.0.1:8000/docs).
-Для другого порта задайте `APP_PORT` в корневом `.env`.
+Порты магазина и Swagger задаются через `FRONTEND_PORT` и `APP_PORT`
+в корневом `.env`.
 PostgreSQL доступен с хоста на `127.0.0.1:5433`, Redis — на
 `127.0.0.1:6379`. PostgreSQL сохраняет данные в томе `postgres_data`.
 
@@ -32,13 +37,36 @@ Compose передаёт в `app` настройки из `backend/.env` и за
 `backend/.env` пересоздайте `app` командой
 `docker compose up -d --force-recreate --wait app`.
 
+После изменения кода фронтенда пересоберите его контейнер через
+`docker compose up --build -d --wait frontend`.
+
+## Запуск фронтенда на хосте
+
+При запущенном FastAPI выполните команды из корня проекта.
+
+```powershell
+docker compose stop frontend
+Set-Location frontend
+npm ci
+npm run dev -- --strictPort
+```
+
+Магазин открывается на [`localhost:5173`](http://localhost:5173).
+По умолчанию он обращается к `http://127.0.0.1:8000`. Для другого адреса
+скопируйте `frontend/.env.example` в `frontend/.env` и задайте `VITE_API_URL`
+с адресом FastAPI без пути `/api`. Перезапустите Vite после изменения.
+
+FastAPI разрешает запросы от `http://localhost:5173` и `http://127.0.0.1:5173`.
+Для другого адреса фронтенда задайте `CORS_ALLOWED_ORIGINS` в `backend/.env`
+как JSON-массив адресов с протоколом и портом и пересоздайте сервис `app`.
+
 ## Запуск FastAPI на хосте
 
 Для разработки с автоматической перезагрузкой оставьте PostgreSQL и Redis
 в Compose, затем запустите FastAPI из папки `backend`.
 
 ```powershell
-docker compose stop app
+docker compose stop frontend app
 docker compose up -d --wait postgres redis
 Set-Location backend
 uv sync --locked
@@ -81,6 +109,10 @@ docker compose exec app python -m src.seed
 Параметр `JWT_ACCESS_TOKEN_MINUTES` задаёт срок действия токена в минутах,
 по умолчанию 30.
 
+В магазине нажмите **Log in** в шапке. Ссылка **Create an account** открывает
+регистрацию покупателя. После входа вкладка сохраняет сессию при обновлении,
+а раздел **Account** показывает email, роль и кнопку **Log out**.
+
 В [Swagger](http://127.0.0.1:8000/docs) отправьте email и пароль через
 `POST /api/auth/register`, чтобы создать покупателя. В
 `POST /api/auth/login` можно использовать новый аккаунт или локальные
@@ -99,7 +131,7 @@ ID, email и роль текущего пользователя.
 `GET /api/products` возвращает `items` и `meta` с номером страницы,
 размером страницы и общим количеством товаров и страниц. По умолчанию
 выдаётся первая страница из 12 товаров с сортировкой по названию.
-Можно передать `search`, `min_price`, `max_price`, `min_rating`,
+Можно передать `search`, `category`, `min_price`, `max_price`, `min_rating`,
 `sort_by` (`price` или `title`) и `order` (`asc` или `desc`).
 
 Ответ списка хранится в Redis 60 секунд. В Swagger повторите один запрос к
@@ -117,6 +149,7 @@ FastAPI на хосте адрес задаётся в `REDIS_URL` и по ум�
 Товар появится в публичном каталоге и будет доступен по
 `GET /api/products/{product_id}`. `PATCH` меняет указанные поля, а
 `DELETE` скрывает товар из каталога и возвращает `204`.
+`GET /api/products/{product_id}/related` возвращает до четырёх похожих товаров.
 
 ### Начальное наполнение каталога
 

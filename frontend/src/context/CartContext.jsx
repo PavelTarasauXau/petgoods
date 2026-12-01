@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { findProduct } from "../data/products";
+import { PRODUCTS_PATH, toProduct } from "../api/catalog";
+import { requestJson } from "../api/client";
 import { CartContext } from "./useCart";
 import { useToast } from "./useToast";
 
@@ -19,10 +20,11 @@ function loadLinesFromStorage() {
 
     const quantities = new Map();
     for (const line of data) {
-      const product = findProduct(line?.productId);
+      const productId = Number(line?.productId);
       const quantity = Math.floor(Number(line?.quantity));
-      if (!product || !(quantity > 0)) continue;
-      quantities.set(product.id, (quantities.get(product.id) ?? 0) + quantity);
+      if (!Number.isInteger(productId) || productId < 1 || productId > 2_147_483_647) continue;
+      if (!Number.isSafeInteger(quantity) || quantity <= 0) continue;
+      quantities.set(productId, (quantities.get(productId) ?? 0) + quantity);
     }
 
     return [...quantities].map(([productId, quantity]) => ({
@@ -32,6 +34,21 @@ function loadLinesFromStorage() {
   } catch {
     return [];
   }
+}
+
+async function loadStoredProducts(lines, signal) {
+  const products = await Promise.all(
+    lines.map(async ({ productId }) => {
+      try {
+        const product = await requestJson(`${PRODUCTS_PATH}/${productId}`, { signal });
+        return toProduct(product);
+      } catch (error) {
+        if (error.status !== 404) throw error;
+        return null;
+      }
+    }),
+  );
+  return products.filter(Boolean);
 }
 
 function loadPromoFromStorage() {
@@ -58,8 +75,33 @@ function saveToStorage(key, value) {
 
 export function CartProvider({ children }) {
   const { showToast } = useToast();
-  const [lines, setLines] = useState(loadLinesFromStorage);
+  const [storedLines] = useState(loadLinesFromStorage);
+  const [lines, setLines] = useState(storedLines);
+  const [products, setProducts] = useState(() => new Map());
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const [loadResult, setLoadResult] = useState(null);
   const [promoCode, setPromoCode] = useState(loadPromoFromStorage);
+
+  useEffect(() => {
+    if (!storedLines.length) return;
+
+    const controller = new AbortController();
+    const { signal } = controller;
+    loadStoredProducts(storedLines, signal)
+      .then((loaded) => {
+        if (signal.aborted) return;
+        setProducts((previous) => new Map([
+          ...loaded.map((product) => [product.id, product]),
+          ...previous,
+        ]));
+        setLoadResult({ attempt: loadAttempt, error: null });
+      })
+      .catch((error) => {
+        if (!signal.aborted) setLoadResult({ attempt: loadAttempt, error });
+      });
+
+    return () => controller.abort();
+  }, [storedLines, loadAttempt]);
 
   // useEffect используется для синхронизации с внешним миром (запись в localStorage)
   useEffect(() => {
@@ -75,6 +117,7 @@ export function CartProvider({ children }) {
   const addItem = useCallback(
     (product, amount = 1) => {
       const quantityToAdd = Math.max(1, Math.floor(Number(amount)) || 1);
+      setProducts((previous) => new Map(previous).set(product.id, product));
 
       setLines((previous) => {
         const exists = previous.some((line) => line.productId === product.id);
@@ -133,12 +176,16 @@ export function CartProvider({ children }) {
 
   const items = useMemo(
     () =>
-      lines.map((line) => ({
-        product: findProduct(line.productId),
-        quantity: line.quantity,
-      })),
-    [lines],
+      lines.flatMap(({ productId, quantity }) => {
+        const product = products.get(productId);
+        return product ? [{ product, quantity }] : [];
+      }),
+    [lines, products],
   );
+
+  const cartLoading = storedLines.length > 0 && loadResult?.attempt !== loadAttempt;
+  const cartLoadFailed = !cartLoading && Boolean(loadResult?.error);
+  const retryCartLoad = useCallback(() => setLoadAttempt((attempt) => attempt + 1), []);
 
   const totalItemCount = useMemo(
     () => items.reduce((sum, item) => sum + item.quantity, 0),
@@ -154,6 +201,9 @@ export function CartProvider({ children }) {
   const value = useMemo(
     () => ({
       items,
+      cartLoading,
+      cartLoadFailed,
+      retryCartLoad,
       addItem,
       increment,
       decrement,
@@ -166,6 +216,9 @@ export function CartProvider({ children }) {
     }),
     [
       items,
+      cartLoading,
+      cartLoadFailed,
+      retryCartLoad,
       addItem,
       increment,
       decrement,

@@ -125,6 +125,39 @@ def test_search_price_rating_and_literal_wildcards(catalog_client, admin_token):
         assert [p["title"] for p in response.json()["items"]] == ["Bowl / size_50%"]
 
 
+def test_category_filter_and_related_products(catalog_client, admin_token):
+    parent = create_product(
+        catalog_client,
+        admin_token,
+        category="Toys",
+        specs={"related_source_ids": [900, 800]},
+    )
+    ball = create_product(
+        catalog_client, admin_token, category="Toys", specs={"source_id": 800}
+    )
+    bowl = create_product(
+        catalog_client, admin_token, category="Bowls", specs={"source_id": 900}
+    )
+    response = catalog_client.get(PRODUCTS_URL, params={"category": "Toys", "limit": 1})
+    assert response.status_code == 200
+    assert response.json()["meta"]["total_items"] == 2
+    assert response.json()["items"][0]["category"] == "Toys"
+
+    related_url = f"{PRODUCTS_URL}/{parent['id']}/related"
+    assert [p["id"] for p in catalog_client.get(related_url).json()] == [
+        bowl["id"],
+        ball["id"],
+    ]
+    assert catalog_client.get(f"{PRODUCTS_URL}/{ball['id']}/related").json() == [parent]
+    assert (
+        catalog_client.delete(
+            f"{PRODUCTS_URL}/{bowl['id']}", headers=admin_token
+        ).status_code
+        == 204
+    )
+    assert catalog_client.get(related_url).json() == [ball]
+
+
 def test_update_and_soft_delete(catalog_client, admin_token):
     product = create_product(
         catalog_client, admin_token, category="Toys", specs={"size": "M"}

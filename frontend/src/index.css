@@ -1,3 +1,7 @@
+:root {
+  --brand-orange: #ff7a00;
+}
+
 *,
 *::before,
 *::after {

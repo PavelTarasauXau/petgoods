@@ -47,5 +47,21 @@ services:
       retries: 10
       start_period: 10s
 
+  frontend:
+    build: ./frontend
+    environment:
+      VITE_API_URL: "/"
+      API_PROXY_TARGET: http://app:8000
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-5173}:5173"
+    depends_on:
+      app:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5173/').then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 10
+
 volumes:
   postgres_data:

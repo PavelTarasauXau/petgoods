@@ -8,10 +8,6 @@ function ProductCard({ product }) {
   const { addItem } = useCart();
   const { id, title, price, rating, reviews, image } = product;
   const stars = getStars(rating);
-  const reviewCount =
-    typeof reviews === "number" && !Number.isInteger(reviews)
-      ? Math.round(reviews)
-      : reviews;
 
   function handleAddToCartClick() {
     addItem(product);
@@ -36,7 +32,9 @@ function ProductCard({ product }) {
                 <span className="product-card__stars product-card__stars--empty">
                   {stars.empty}
                 </span>
-                <span className="product-card__reviews">({reviewCount})</span>
+                {reviews !== null && (
+                  <span className="product-card__reviews">({reviews})</span>
+                )}
               </div>
             </div>
             <div className="product-card__overlay-footer">
@@ -71,7 +69,9 @@ function ProductCard({ product }) {
           <span className="product-card__stars product-card__stars--empty">
             {stars.empty}
           </span>
-          <span className="product-card__reviews">({reviewCount})</span>
+          {reviews !== null && (
+            <span className="product-card__reviews">({reviews})</span>
+          )}
         </div>
       </div>
     </div>

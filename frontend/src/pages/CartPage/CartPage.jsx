@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useCart } from "../../context/useCart";
+import RequestStatus from "../../components/RequestStatus/RequestStatus";
 import { formatPrice, pluralizeItems } from "../../utils/format";
 import "./CartPage.css";
 import labelIcon from "../../assets/label.png";
@@ -15,6 +16,9 @@ const FREE_SHIPPING_MIN = 50;
 function CartPage() {
   const {
     items,
+    cartLoading,
+    cartLoadFailed,
+    retryCartLoad,
     increment,
     decrement,
     removeItem,
@@ -43,6 +47,19 @@ function CartPage() {
       return;
     }
     setPromoError("Invalid promo code");
+  }
+
+  if (cartLoading || cartLoadFailed) {
+    return (
+      <div className="cart-page">
+        <div className="container">
+          <RequestStatus
+            message={cartLoading ? "Loading your cart…" : "Could not load your cart."}
+            onRetry={cartLoadFailed ? retryCartLoad : undefined}
+          />
+        </div>
+      </div>
+    );
   }
 
   if (items.length === 0) {

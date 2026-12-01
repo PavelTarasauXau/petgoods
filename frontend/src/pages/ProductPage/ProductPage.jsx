@@ -1,49 +1,61 @@
 import { useState } from "react";
 import { useParams, Link } from "react-router-dom";
-import { products, findProduct } from "../../data/products";
+import { PRODUCTS_PATH, toProduct } from "../../api/catalog";
+import { useApiGet } from "../../hooks/useApiGet";
 import { useCart } from "../../context/useCart";
 import { formatPrice, getStars } from "../../utils/format";
 import ProductGallery from "../../components/ProductGallery/ProductGallery.jsx";
+import RequestStatus from "../../components/RequestStatus/RequestStatus";
 import NotFoundPage from "../NotFoundPage/NotFoundPage.jsx";
 import "./ProductPage.css";
 import boxIcon from "../../assets/box.png";
 
 const MAX_QUANTITY = 99;
 
-function getGalleryImages(product) {
-  return product.images?.length ? product.images : [product.image];
-}
-
-function getRelatedProducts(product) {
-  if (product.relatedIds?.length) {
-    return product.relatedIds.map(findProduct).filter(Boolean);
-  }
-
-  return products.filter(
-    (item) => item.id !== product.id && item.category === product.category,
-  );
-}
-
 function ProductPage() {
   const { id } = useParams();
-  const product = findProduct(id);
+  const productId = Number(id);
+  const productPath =
+    /^\d+$/.test(id) && productId > 0 && productId <= 2_147_483_647
+      ? `${PRODUCTS_PATH}/${productId}`
+      : null;
+  const { data, error, retry } = useApiGet(productPath);
+  const { data: related } = useApiGet(data ? `${productPath}/related` : null);
 
-  if (!product) {
+  if (!productPath || error?.status === 404) {
     return <NotFoundPage message="Product not found." />;
+  }
+
+  if (!data) {
+    return (
+      <div className="page">
+        <div className="container">
+          <RequestStatus
+            message={error ? "Could not load this product." : "Loading product…"}
+            onRetry={error ? retry : undefined}
+          />
+        </div>
+      </div>
+    );
   }
 
   // key сбрасывает локальное состояние (количество, раскрытые характеристики,
   // слайд галереи) при переходе на другой товар
-  return <ProductDetails key={product.id} product={product} />;
+  return (
+    <ProductDetails
+      key={data.id}
+      product={toProduct(data)}
+      relatedProducts={related?.map(toProduct) ?? []}
+    />
+  );
 }
 
-function ProductDetails({ product }) {
+function ProductDetails({ product, relatedProducts }) {
   const { addItem } = useCart();
   const [quantity, setQuantity] = useState(1);
   const [specsOpen, setSpecsOpen] = useState(false);
 
   const stars = getStars(product.rating);
-  const relatedProducts = getRelatedProducts(product);
 
   function handleAddToCart() {
     addItem(product, quantity);
@@ -64,10 +76,14 @@ function ProductDetails({ product }) {
           <nav className="product-page__breadcrumbs" aria-label="Breadcrumb">
             <Link to="/">Home</Link>
             <span className="product-page__bc-sep">›</span>
-            <Link to={`/?category=${encodeURIComponent(product.category)}`}>
-              {product.category}
-            </Link>
-            <span className="product-page__bc-sep">›</span>
+            {product.category && (
+              <>
+                <Link to={`/?category=${encodeURIComponent(product.category)}`}>
+                  {product.category}
+                </Link>
+                <span className="product-page__bc-sep">›</span>
+              </>
+            )}
             <span
               className="product-page__bc-current product-page__bc-current--title"
               aria-current="page"
@@ -82,13 +98,15 @@ function ProductDetails({ product }) {
         <div className="product-page__layout">
           <div className="product-page__media">
             <ProductGallery
-              images={getGalleryImages(product)}
+              images={product.images}
               productTitle={product.title}
             />
           </div>
 
           <div className="product-page__info">
-            <p className="product-page__category">{product.category}</p>
+            {product.category && (
+              <p className="product-page__category">{product.category}</p>
+            )}
 
             <h1 className="product-page__title">{product.title}</h1>
 

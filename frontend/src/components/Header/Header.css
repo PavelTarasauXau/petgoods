@@ -87,6 +87,36 @@
   height: 100%;
 }
 
+.header__account-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid #ffdbba;
+  border-radius: 8px;
+  color: #964000;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.header__account-link:hover {
+  background: #fff3e6;
+}
+
+.header__account-link--login {
+  border-color: var(--brand-orange);
+  color: var(--brand-orange);
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.header__account-link--login:is(:hover, :focus-visible) {
+  background: var(--brand-orange);
+  color: #fff;
+}
+
 .header__icon-btn {
   width: 36px;
   height: 36px;
@@ -298,5 +328,26 @@
 
   .header__logo-text {
     font-size: 18px;
+  }
+
+  .header__actions {
+    gap: 4px;
+  }
+
+  .header__icon-btn,
+  .header__cart-link,
+  .header__burger {
+    width: 32px;
+    height: 36px;
+  }
+
+  .header__account-link {
+    padding-inline: 8px;
+  }
+}
+
+@media (max-width: 360px) {
+  .header__logo-text {
+    display: none;
   }
 }

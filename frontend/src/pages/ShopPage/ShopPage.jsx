@@ -1,115 +1,101 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import Hero from "../../components/Hero/Hero";
 import FiltersSidebar from "../../components/FiltersSidebar/FiltersSidebar";
 import CatalogToolbar from "../../components/CatalogToolbar/CatalogToolbar";
 import ProductsGrid from "../../components/ProductsGrid/ProductsGrid";
-import { products, maxProductPrice } from "../../data/products";
+import RequestStatus from "../../components/RequestStatus/RequestStatus";
+import { PRODUCTS_PATH, toProduct } from "../../api/catalog";
+import { useApiGet } from "../../hooks/useApiGet";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 import "./ShopPage.css";
 
-const initialRatingFilters = { gte5: false, gte4: false, gte3: false };
+const PAGE_SIZE = 6;
+const MAX_PRICE = 99_999_999.99;
 
-function parsePrice(text, fallback) {
-  if (text.trim() === "") return fallback;
+function parsePrice(text) {
+  if (!text.trim()) return null;
   const value = Number(text);
-  return Number.isNaN(value) ? fallback : value;
-}
-
-function filterByRating(allProducts, ratingFilters) {
-  const { gte5, gte4, gte3 } = ratingFilters;
-  if (!gte5 && !gte4 && !gte3) return allProducts;
-  return allProducts.filter(
-    (p) =>
-      (gte5 && p.rating >= 5) ||
-      (gte4 && p.rating >= 4) ||
-      (gte3 && p.rating >= 3),
-  );
-}
-
-function filterByPrice(allProducts, minPrice, maxPrice) {
-  const start = Math.min(minPrice, maxPrice);
-  const end = Math.max(minPrice, maxPrice);
-  return allProducts.filter((p) => p.price >= start && p.price <= end);
-}
-
-function filterByCategory(allProducts, category) {
-  if (!category) return allProducts;
-  return allProducts.filter((p) => p.category === category);
-}
-
-function filterBySearch(allProducts, query) {
-  const normalizedQuery = query.trim().toLowerCase();
-  if (!normalizedQuery) return allProducts;
-  return allProducts.filter((p) =>
-    [p.title, p.category, p.description].some((text) =>
-      text.toLowerCase().includes(normalizedQuery),
-    ),
-  );
-}
-
-function sortProducts(allProducts, sortOption) {
-  const result = [...allProducts];
-  if (sortOption === "name-desc")
-    return result.sort((a, b) =>
-      b.title.localeCompare(a.title, undefined, { sensitivity: "base" }),
-    );
-  if (sortOption === "price-asc")
-    return result.sort((a, b) => a.price - b.price);
-  if (sortOption === "price-desc")
-    return result.sort((a, b) => b.price - a.price);
-  return result.sort((a, b) =>
-    a.title.localeCompare(b.title, undefined, { sensitivity: "base" }),
-  );
+  return Number.isFinite(value) ? Math.max(0, Math.min(value, MAX_PRICE)) : null;
 }
 
 function ShopPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const searchQuery = searchParams.get("q") ?? "";
-  const category = searchParams.get("category") ?? "";
-
-  const [ratingFilters, setRatingFilters] = useState(initialRatingFilters);
-  const [priceMinText, setPriceMinText] = useState("0");
-  const [priceMaxText, setPriceMaxText] = useState(String(maxProductPrice));
-  const [sortBy, setSortBy] = useState("name-asc");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const isCompact = useMediaQuery("(max-width: 1024px)");
 
-  const priceMin = parsePrice(priceMinText, 0);
-  const priceMax = parsePrice(priceMaxText, Infinity);
+  const searchQuery = (searchParams.get("q") ?? "").trim().slice(0, 255);
+  const category = (searchParams.get("category") ?? "").trim().slice(0, 100);
+  const selectedRatings = (searchParams.get("ratings") ?? "")
+    .split(",")
+    .map(Number)
+    .filter((rating) => [5, 4, 3].includes(rating));
+  const priceMinText = searchParams.get("min_price") ?? "";
+  const priceMaxText = searchParams.get("max_price") ?? "";
+  const requestedSort = searchParams.get("sort") ?? "";
+  const sortBy = /^(name|price)-(asc|desc)$/.test(requestedSort)
+    ? requestedSort
+    : "name-asc";
+  const requestedPage = Number(searchParams.get("page"));
+  const page =
+    Number.isInteger(requestedPage) && requestedPage >= 1 && requestedPage <= 2_147_483_647
+      ? requestedPage
+      : 1;
 
-  const productsToShow = useMemo(() => {
-    let list = products;
-    list = filterBySearch(list, searchQuery);
-    list = filterByCategory(list, category);
-    list = filterByRating(list, ratingFilters);
-    list = filterByPrice(list, priceMin, priceMax);
-    list = sortProducts(list, sortBy);
-    return list;
-  }, [searchQuery, category, ratingFilters, priceMin, priceMax, sortBy]);
+  const [sortField, order] = sortBy.split("-");
+  const query = new URLSearchParams({
+    page,
+    limit: PAGE_SIZE,
+    sort_by: sortField === "name" ? "title" : sortField,
+    order,
+  });
+  if (searchQuery) query.set("search", searchQuery);
+  if (category) query.set("category", category);
+  if (selectedRatings.length) query.set("min_rating", Math.min(...selectedRatings));
+  let minPrice = parsePrice(priceMinText);
+  let maxPrice = parsePrice(priceMaxText);
+  if (minPrice !== null && maxPrice !== null && minPrice > maxPrice) {
+    [minPrice, maxPrice] = [maxPrice, minPrice];
+  }
+  if (minPrice !== null) query.set("min_price", minPrice.toFixed(2));
+  if (maxPrice !== null) query.set("max_price", maxPrice.toFixed(2));
 
-  function handleRatingChange(filterKey, isChecked) {
-    setRatingFilters((prev) => ({ ...prev, [filterKey]: isChecked }));
+  const { data, error, retry } = useApiGet(`${PRODUCTS_PATH}?${query}`);
+  const totalPages = data?.meta.total_pages ?? 0;
+  const pageOutOfRange = page > Math.max(1, totalPages);
+
+  function updateFilter(name, value, replace = false) {
+    const next = new URLSearchParams(searchParams);
+    next.delete("page");
+    if (value) next.set(name, value);
+    else next.delete(name);
+    setSearchParams(next, { replace });
   }
 
-  function clearSearchParam(name) {
-    setSearchParams((prev) => {
-      const next = new URLSearchParams(prev);
-      next.delete(name);
-      return next;
-    });
+  function handleRatingChange(rating, isChecked) {
+    const next = isChecked
+      ? [...selectedRatings, rating]
+      : selectedRatings.filter((value) => value !== rating);
+    updateFilter("ratings", next.join(","));
+  }
+
+  function goToPage(number) {
+    const next = new URLSearchParams(searchParams);
+    if (number === 1) next.delete("page");
+    else next.set("page", number);
+    setSearchParams(next);
   }
 
   // На широком экране панель стоит слева от каталога, на узком — под тулбаром.
   // Рендерим её в одном месте, чтобы не было двух копий с разным состоянием.
   const filtersSidebar = (
     <FiltersSidebar
-      ratingFilters={ratingFilters}
+      selectedRatings={selectedRatings}
       onRatingChange={handleRatingChange}
       priceMinText={priceMinText}
       priceMaxText={priceMaxText}
-      onPriceMinChange={setPriceMinText}
-      onPriceMaxChange={setPriceMaxText}
+      onPriceMinChange={(value) => updateFilter("min_price", value, true)}
+      onPriceMaxChange={(value) => updateFilter("max_price", value, true)}
       isOpen={filtersOpen}
       onClose={() => setFiltersOpen(false)}
     />
@@ -135,9 +121,9 @@ function ShopPage() {
 
           <div className="shop__content">
             <CatalogToolbar
-              productsCount={productsToShow.length}
+              productsCount={data?.meta.total_items}
               sortBy={sortBy}
-              onSortChange={setSortBy}
+              onSortChange={(value) => updateFilter("sort", value)}
               onFiltersToggle={() => setFiltersOpen((prev) => !prev)}
               filtersOpen={filtersOpen}
             />
@@ -150,7 +136,7 @@ function ShopPage() {
                     <button
                       type="button"
                       className="shop__active-filter-remove"
-                      onClick={() => clearSearchParam(filter.param)}
+                      onClick={() => updateFilter(filter.param, "")}
                       aria-label={`Remove filter ${filter.label}`}
                     >
                       ✕
@@ -161,7 +147,36 @@ function ShopPage() {
             )}
 
             {isCompact && filtersSidebar}
-            <ProductsGrid products={productsToShow} />
+            {error && <RequestStatus message="Could not load products." onRetry={retry} />}
+            {!error && !data && <RequestStatus message="Loading products…" />}
+            {data && (
+              <>
+                {pageOutOfRange ? (
+                  <p role="status">There are no products on this page.</p>
+                ) : (
+                  <ProductsGrid products={data.items.map(toProduct)} />
+                )}
+                {(totalPages > 1 || pageOutOfRange) && (
+                  <nav className="shop__pagination" aria-label="Catalog pages">
+                    {pageOutOfRange ? (
+                      <button type="button" onClick={() => goToPage(1)}>
+                        Back to page 1
+                      </button>
+                    ) : (
+                      <>
+                        <button type="button" disabled={page === 1} onClick={() => goToPage(page - 1)}>
+                          Previous
+                        </button>
+                        <span>Page {page} of {totalPages}</span>
+                        <button type="button" disabled={page === totalPages} onClick={() => goToPage(page + 1)}>
+                          Next
+                        </button>
+                      </>
+                    )}
+                  </nav>
+                )}
+              </>
+            )}
           </div>
         </div>
       </section>

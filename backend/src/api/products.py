@@ -10,7 +10,7 @@ from fastapi import (
     Response,
     status,
 )
-from sqlalchemy import BigInteger, func, literal, or_, select, true, update
+from sqlalchemy import BigInteger, case, func, literal, or_, select, true, update
 from sqlalchemy.orm import aliased
 
 from src.api.auth import require_admin
@@ -35,6 +35,7 @@ router = APIRouter(
 )
 
 ProductId = Annotated[int, Path(ge=1, le=2_147_483_647)]
+RELATED_LIMIT = 4
 
 
 def get_catalog_cache(request: Request) -> CatalogCache | None:
@@ -78,6 +79,8 @@ async def query_products(query: ProductQuery, session: Session) -> ProductPage:
         conditions.append(Product.price <= query.max_price)
     if query.min_rating is not None:
         conditions.append(Product.rating >= query.min_rating)
+    if query.category is not None:
+        conditions.append(Product.category == query.category)
 
     totals = (
         select(func.count(Product.id).label("total_items"))
@@ -153,6 +156,42 @@ async def get_product(product_id: ProductId, session: Session) -> ProductRespons
     if product is None:
         raise product_not_found()
     return ProductResponse.model_validate(product)
+
+
+@router.get("/{product_id}/related")
+async def list_related_products(
+    product_id: ProductId, session: Session
+) -> list[ProductResponse]:
+    product = await get_product(product_id, session)
+    statement = select(Product).where(
+        Product.deleted_at.is_(None), Product.id != product_id
+    )
+    related_ids = (
+        product.specs.get("related_source_ids")
+        if isinstance(product.specs, dict)
+        else None
+    )
+    source_order = (
+        {
+            str(source_id): index
+            for index, source_id in enumerate(related_ids[:RELATED_LIMIT])
+            if type(source_id) is int and source_id > 0
+        }
+        if isinstance(related_ids, list)
+        else {}
+    )
+    if source_order:
+        source_id = Product.specs["source_id"].astext
+        statement = statement.where(source_id.in_(source_order)).order_by(
+            case(source_order, value=source_id)
+        )
+    elif product.category is not None:
+        statement = statement.where(Product.category == product.category)
+    else:
+        return []
+
+    rows = await session.scalars(statement.order_by(Product.id).limit(RELATED_LIMIT))
+    return [ProductResponse.model_validate(row) for row in rows]
 
 
 @router.post(

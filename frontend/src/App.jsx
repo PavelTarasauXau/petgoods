@@ -7,6 +7,7 @@ import DealsPage from "./pages/DealsPage/DealsPage.jsx";
 import AboutPage from "./pages/AboutPage/AboutPage.jsx";
 import ProductPage from "./pages/ProductPage/ProductPage.jsx";
 import CartPage from "./pages/CartPage/CartPage.jsx";
+import AuthPage, { AccountPage } from "./pages/AuthPage/AuthPage.jsx";
 import NotFoundPage from "./pages/NotFoundPage/NotFoundPage.jsx";
 import "./App.css";
 
@@ -22,6 +23,9 @@ function App() {
           <Route path="about" element={<AboutPage />} />
           <Route path="product/:id" element={<ProductPage />} />
           <Route path="cart" element={<CartPage />} />
+          <Route path="login" element={<AuthPage key="login" />} />
+          <Route path="register" element={<AuthPage key="register" isRegistering />} />
+          <Route path="account" element={<AccountPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>

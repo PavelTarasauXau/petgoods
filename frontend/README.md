@@ -11,8 +11,13 @@
 
 ## Запуск
 
+Для запуска всего магазина через Docker Compose используйте
+[инструкцию в корне проекта](../README.md#запуск-через-docker-compose).
+
+Для разработки на хосте используйте команды из папки `frontend`.
+
 ```bash
-npm install
+npm ci
 npm run dev      # dev-сервер
 npm run build    # production-сборка в dist/
 npm run preview  # просмотр собранной версии
