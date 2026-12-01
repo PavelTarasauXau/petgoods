@@ -1,15 +1,17 @@
-import { Outlet } from "react-router-dom";
+import { Outlet, useMatch } from "react-router-dom";
 import Header from "../Header/Header";
 import Footer from "../Footer/Footer";
 
 function MainLayout() {
+  const isLoginPage = useMatch("/login");
+
   return (
     <>
       <Header />
       <main>
         <Outlet />
       </main>
-      <Footer />
+      {!isLoginPage && <Footer />}
     </>
   );
 }

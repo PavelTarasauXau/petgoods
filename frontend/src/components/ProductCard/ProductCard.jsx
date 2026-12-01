@@ -5,13 +5,11 @@ import "./ProductCard.css";
 import cartIcon from "../../assets/cart.png";
 
 function ProductCard({ product }) {
-  const { addItem } = useCart();
+  const { addItem, mode, cartBusy, cartLoading } = useCart();
   const { id, title, price, rating, reviews, image } = product;
   const stars = getStars(rating);
-  const reviewCount =
-    typeof reviews === "number" && !Number.isInteger(reviews)
-      ? Math.round(reviews)
-      : reviews;
+  const canShop = mode === "customer" || mode === "guest";
+  const outOfStock = product.stock_quantity === 0;
 
   function handleAddToCartClick() {
     addItem(product);
@@ -36,25 +34,26 @@ function ProductCard({ product }) {
                 <span className="product-card__stars product-card__stars--empty">
                   {stars.empty}
                 </span>
-                <span className="product-card__reviews">({reviewCount})</span>
+                {reviews !== null && (
+                  <span className="product-card__reviews">({reviews})</span>
+                )}
               </div>
             </div>
             <div className="product-card__overlay-footer">
               <span className="product-card__overlay-price" aria-hidden="true">
                 {formatPrice(price)}
               </span>
-              <button
-                type="button"
-                className="product-card__cart-btn"
-                onClick={handleAddToCartClick}
-                aria-label={`Add ${title} to cart`}
-              >
-                <img
-                  src={cartIcon}
-                  alt=""
-                  className="product-card__cart-icon"
-                />
-              </button>
+              {canShop && (
+                <button
+                  type="button"
+                  className="product-card__cart-btn"
+                  onClick={handleAddToCartClick}
+                  disabled={outOfStock || cartBusy || cartLoading}
+                  aria-label={outOfStock ? `${title} is out of stock` : `Add ${title} to cart`}
+                >
+                  <img src={cartIcon} alt="" className="product-card__cart-icon" />
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -71,7 +70,9 @@ function ProductCard({ product }) {
           <span className="product-card__stars product-card__stars--empty">
             {stars.empty}
           </span>
-          <span className="product-card__reviews">({reviewCount})</span>
+          {reviews !== null && (
+            <span className="product-card__reviews">({reviews})</span>
+          )}
         </div>
       </div>
     </div>

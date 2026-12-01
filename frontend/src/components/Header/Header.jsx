@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Link, NavLink, useNavigate } from "react-router-dom";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
+import { useAuth } from "../../context/useAuth";
 import { useCart } from "../../context/useCart";
 import "./Header.css";
 import pawIcon from "../../assets/paw2.png";
@@ -14,7 +15,9 @@ const NAV_LINKS = [
 ];
 
 function Header() {
+  const { token } = useAuth();
   const { totalItemCount } = useCart();
+  const { pathname, search, hash } = useLocation();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -63,6 +66,17 @@ function Header() {
         </nav>
 
         <div className="header__actions">
+          <Link
+            className={`header__account-link${token ? "" : " header__account-link--login"}`}
+            to={token ? "/account" : "/login"}
+            state={{ returnTo: `${pathname}${search}${hash}` }}
+            onClick={() => {
+              closeMenu();
+              setSearchOpen(false);
+            }}
+          >
+            {token ? "Account" : "Log in"}
+          </Link>
           <button
             className="header__icon-btn"
             type="button"

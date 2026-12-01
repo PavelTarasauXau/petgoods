@@ -56,6 +56,29 @@
   background: #ffe2c4;
 }
 
+.shop__pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  margin-top: 24px;
+  color: #14213d;
+}
+
+.shop__pagination button {
+  padding: 8px 12px;
+  color: inherit;
+  background: #fff;
+  border: 1px solid #dbe0e8;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.shop__pagination button:disabled {
+  color: #68758b;
+  cursor: default;
+}
+
 @media (max-width: 1024px) {
   .shop__container {
     grid-template-columns: 1fr;

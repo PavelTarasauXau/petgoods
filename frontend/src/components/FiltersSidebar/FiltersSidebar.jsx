@@ -1,7 +1,7 @@
 import "./FiltersSidebar.css";
 
 function FiltersSidebar({
-  ratingFilters,
+  selectedRatings,
   onRatingChange,
   priceMinText,
   priceMaxText,
@@ -10,8 +10,6 @@ function FiltersSidebar({
   isOpen,
   onClose,
 }) {
-  const { gte5, gte4, gte3 } = ratingFilters;
-
   return (
     <aside className={`filters${isOpen ? " filters--open" : ""}`}>
       <div className="filters__header">
@@ -28,30 +26,16 @@ function FiltersSidebar({
 
       <div className="filters__group">
         <h3 className="filters__subtitle">Rating</h3>
-        <label className="filters__checkbox">
-          <input
-            type="checkbox"
-            checked={gte5}
-            onChange={(e) => onRatingChange("gte5", e.target.checked)}
-          />
-          <span>5+ Stars</span>
-        </label>
-        <label className="filters__checkbox">
-          <input
-            type="checkbox"
-            checked={gte4}
-            onChange={(e) => onRatingChange("gte4", e.target.checked)}
-          />
-          <span>4+ Stars</span>
-        </label>
-        <label className="filters__checkbox">
-          <input
-            type="checkbox"
-            checked={gte3}
-            onChange={(e) => onRatingChange("gte3", e.target.checked)}
-          />
-          <span>3+ Stars</span>
-        </label>
+        {[5, 4, 3].map((rating) => (
+          <label key={rating} className="filters__checkbox">
+            <input
+              type="checkbox"
+              checked={selectedRatings.includes(rating)}
+              onChange={(e) => onRatingChange(rating, e.target.checked)}
+            />
+            <span>{rating}+ Stars</span>
+          </label>
+        ))}
       </div>
 
       <div className="filters__group">
@@ -64,7 +48,7 @@ function FiltersSidebar({
           <input
             type="number"
             min={0}
-            step={1}
+            step="0.01"
             inputMode="decimal"
             className="filters__price-input"
             placeholder="0"
@@ -76,7 +60,7 @@ function FiltersSidebar({
           <input
             type="number"
             min={0}
-            step={1}
+            step="0.01"
             inputMode="decimal"
             className="filters__price-input"
             placeholder="Any"

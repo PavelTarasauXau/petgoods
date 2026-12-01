@@ -1,6 +1,10 @@
 const MAX_STARS = 5;
 
 export function formatPrice(value) {
+  if (typeof value === "string") {
+    const [whole, cents = ""] = value.split(".");
+    return `$${whole}.${cents.padEnd(2, "0")}`;
+  }
   return `$${value.toFixed(2)}`;
 }
 
