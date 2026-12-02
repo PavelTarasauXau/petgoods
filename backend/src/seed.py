@@ -1,14 +1,20 @@
 import asyncio
+from argparse import ArgumentParser
+from pathlib import Path
 
 from pydantic import EmailStr, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from sqlalchemy import select
+from sqlalchemy import or_, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.database import async_session_maker, engine
 from src.core.security import hash_password
-from src.models import PromoCode, User, UserRole
+from src.models import Product, PromoCode, User, UserRole
+from src.schemas.products import ProductCreate
+
+PRODUCTS_DIR = Path(__file__).resolve().parents[1] / "seed_data" / "products"
+DEMO_STOCK_QUANTITY = 10
 
 
 class SeedSettings(BaseSettings):
@@ -46,8 +52,52 @@ async def ensure_user(
             )
 
 
-async def main() -> None:
+def load_products() -> dict[str, ProductCreate]:
+    products = {}
+    for path in sorted(PRODUCTS_DIR.glob("*.json")):
+        product = ProductCreate.model_validate_json(path.read_bytes())
+        source_id = (product.specs or {}).get("source_id")
+        if type(source_id) is not int or source_id <= 0 or str(source_id) in products:
+            raise ValueError(f"Expected a unique positive source_id in {path.name}")
+        products[str(source_id)] = product
+    if not products:
+        raise ValueError(f"No catalog seed files found in {PRODUCTS_DIR}")
+    return products
+
+
+async def ensure_products(
+    session: AsyncSession, products: dict[str, ProductCreate]
+) -> int:
+    # Keep the lookup and inserts atomic across concurrent runs of the seed.
+    await session.execute(text("LOCK TABLE products IN SHARE ROW EXCLUSIVE MODE"))
+    source_id = Product.specs["source_id"].astext
+    rows = await session.execute(
+        select(Product.title, source_id).where(
+            or_(
+                source_id.in_(products.keys()),
+                Product.title.in_([product.title for product in products.values()]),
+            )
+        )
+    )
+    rows = rows.all()
+    existing_ids = {existing_id for _, existing_id in rows}
+    legacy_titles = {title for title, existing_id in rows if existing_id is None}
+
+    inserted = []
+    for identifier, product in products.items():
+        if identifier in existing_ids or product.title in legacy_titles:
+            continue
+        values = product.model_dump(exclude={"images"})
+        if "stock_quantity" not in product.model_fields_set:
+            values["stock_quantity"] = DEMO_STOCK_QUANTITY
+        inserted.append(Product(**values, images=[str(url) for url in product.images]))
+    session.add_all(inserted)
+    return len(inserted)
+
+
+async def main(with_products: bool = False) -> None:
     try:
+        products = load_products() if with_products else {}
         settings = SeedSettings()
         admin_email = settings.admin_email.lower()
         customer_email = settings.customer_email.lower()
@@ -67,9 +117,17 @@ async def main() -> None:
                 .values(code="SAVE10", discount_percentage=10, is_active=True)
                 .on_conflict_do_nothing(index_elements=[PromoCode.code])
             )
+            if products:
+                inserted = await ensure_products(session, products)
+        if products:
+            print(f"Catalog seed: added {inserted} of {len(products)} products.")
     finally:
         await engine.dispose()
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    parser = ArgumentParser(description="Create the demo accounts and promo code.")
+    parser.add_argument(
+        "--with-products", action="store_true", help="Seed the demo catalog."
+    )
+    asyncio.run(main(with_products=parser.parse_args().with_products))

@@ -18,6 +18,7 @@ COPY --from=builder /app/.venv ./.venv
 COPY alembic.ini ./
 COPY migrations ./migrations
 COPY src ./src
+COPY seed_data/products ./seed_data/products
 COPY media ./media
 USER app
 EXPOSE 8000
