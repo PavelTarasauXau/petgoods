@@ -2,6 +2,9 @@
 
 Интернет-магазин товаров для животных.
 
+- [Витрина PawsStore](https://petgoods-1.onrender.com/)
+- [Публичный API и Swagger](https://petgoods.onrender.com/docs)
+
 ## Структура
 
 ```
@@ -11,12 +14,16 @@ backend/    серверная часть и REST API (FastAPI + PostgreSQL)
 
 ## Запуск через Docker Compose
 
-Включите Docker Desktop. При первом запуске скопируйте корневой
-`.env.example` в `.env`. Для входа через JWT задайте `JWT_SECRET` в
-`backend/.env` по инструкции ниже.
+Включите Docker Desktop. При первом запуске скопируйте примеры настроек из корня проекта.
 
 ```powershell
 Copy-Item .env.example .env
+Copy-Item backend/.env.example backend/.env
+```
+
+Задайте `JWT_SECRET` в `backend/.env` по инструкции в разделе «Регистрация и вход» и запустите сервисы.
+
+```powershell
 docker compose up --build -d --wait
 ```
 
@@ -39,6 +46,33 @@ Compose передаёт в `app` настройки из `backend/.env` и за
 
 После изменения кода фронтенда пересоберите его контейнер через
 `docker compose up --build -d --wait frontend`.
+
+## Переменные окружения
+
+| Где задаётся | Переменные | Назначение |
+| --- | --- | --- |
+| Корневой `.env` | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Имя БД и учётные данные локального PostgreSQL. Compose передаёт их приложению как `PGDATABASE`, `PGUSER`, `PGPASSWORD`. |
+| Корневой `.env` | `POSTGRES_PORT`, `REDIS_PORT`, `APP_PORT`, `FRONTEND_PORT` | Порты на компьютере. По умолчанию `5433`, `6379`, `8000` и `5173` соответственно. |
+| `backend/.env` или Render Web Service | `DATABASE_URL`, `REDIS_URL` | Адреса PostgreSQL и Redis. В Compose используются внутренние имена `postgres` и `redis`. В облаке — Supabase Session pooler и Upstash по TLS. |
+| `backend/.env` или Render Web Service | `DB_ECHO`, `CORS_ALLOWED_ORIGINS` | Логирование SQL (по умолчанию выключено) и JSON-массив разрешённых адресов фронтенда. |
+| `backend/.env` или Render Web Service | `JWT_SECRET`, `JWT_ACCESS_TOKEN_MINUTES` | Секрет подписи JWT и срок действия токена. По умолчанию 30 минут. |
+| `backend/.env` | `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, `SEED_CUSTOMER_EMAIL`, `SEED_CUSTOMER_PASSWORD` | Учётные данные для начального наполнения. Пароли задаются перед запуском seed, адреса можно переопределить. |
+| `frontend/.env` или Render Static Site | `VITE_API_URL` | Базовый URL FastAPI без `/api`. Vite читает эту переменную при сборке. |
+| `docker-compose.yml` | `API_PROXY_TARGET` | Адрес прокси Vite в локальной сети Docker. Для Compose это `http://app:8000`. |
+| Render Web Service | `PORT` | Внутренний HTTP-порт сервиса. Dockerfile запускает FastAPI на `8000`. |
+| Терминал для тестов бэкенда | `TEST_DATABASE_URL`, `TEST_REDIS_URL` | Адреса отдельных тестовых PostgreSQL и Redis. `AUTH_TEST_DATABASE_URL` поддерживается как запасной параметр для PostgreSQL. |
+
+Примеры локальных настроек лежат в [`.env.example`](.env.example),
+[`backend/.env.example`](backend/.env.example) и [`frontend/.env.example`](frontend/.env.example).
+
+## Облачный деплой
+
+Render запускает FastAPI из `backend/Dockerfile` и отдельно публикует сборку React из `frontend/dist`.
+PostgreSQL и изображения находятся в Supabase, кэш каталога — в Upstash.
+
+- Для статического сайта укажите `VITE_API_URL=https://petgoods.onrender.com`.
+- Для API задайте `CORS_ALLOWED_ORIGINS` со значением `["https://petgoods-1.onrender.com"]`.
+- Правило **Rewrite** с `/*` на `/index.html` позволяет React Router открывать прямые ссылки на страницы магазина.
 
 ## Запуск фронтенда на хосте
 
@@ -162,6 +196,9 @@ FastAPI на хосте адрес задаётся в `REDIS_URL` и по ум�
 `GET /api/products/{product_id}`. `PATCH` меняет указанные поля, а
 `DELETE` скрывает товар из каталога и возвращает `204`.
 `GET /api/products/{product_id}/related` возвращает до четырёх похожих товаров.
+
+Те же операции доступны в витрине через **Account → Manage products** после входа под администратором.
+В форме товара для каждой фотографии указывается публичная ссылка.
 
 ### Начальное наполнение каталога
 
