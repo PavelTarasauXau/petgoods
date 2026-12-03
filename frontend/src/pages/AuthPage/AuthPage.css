@@ -50,18 +50,10 @@
   padding: 0 18px;
   border: 0;
   border-radius: 8px;
-  background: #a84600;
+  background: var(--brand-orange);
   color: #fff;
   font-weight: 600;
   cursor: pointer;
-}
-
-.auth-panel__button:hover:not(.auth-panel__button--login) {
-  background: #873900;
-}
-
-.auth-panel__button--login {
-  background: var(--brand-orange);
 }
 
 .auth-panel__button:disabled {
@@ -75,13 +67,28 @@
 }
 
 .auth-panel a {
-  color: #964000;
+  color: var(--brand-orange);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
-.auth-panel .auth-panel__register-link {
-  color: var(--brand-orange);
+.auth-panel .auth-panel__manage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  margin-bottom: 20px;
+  padding: 8px 16px;
+  border: 1px solid var(--brand-orange);
+  border-radius: 8px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.auth-panel .auth-panel__manage:is(:hover, :focus-visible) {
+  background: var(--brand-orange);
+  color: #fff;
 }
 
 .auth-panel__notice,

@@ -67,7 +67,7 @@ function Header() {
 
         <div className="header__actions">
           <Link
-            className={`header__account-link${token ? "" : " header__account-link--login"}`}
+            className="header__account-link"
             to={token ? "/account" : "/login"}
             state={{ returnTo: `${pathname}${search}${hash}` }}
             onClick={() => {

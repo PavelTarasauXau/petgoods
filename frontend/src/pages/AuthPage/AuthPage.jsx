@@ -149,7 +149,7 @@ function AuthPage({ isRegistering = false }) {
           <p className="auth-form__error" role="alert">{error}</p>
         )}
         <button
-          className={`auth-panel__button${isRegistering ? "" : " auth-panel__button--login"}`}
+          className="auth-panel__button"
           type="submit"
           disabled={submitting}
         >
@@ -159,7 +159,6 @@ function AuthPage({ isRegistering = false }) {
       <p className="auth-panel__switch">
         {isRegistering ? "Already have an account?" : "New to PawsStore?"}{" "}
         <Link
-          className={isRegistering ? undefined : "auth-panel__register-link"}
           to={isRegistering ? "/login" : "/register"}
           state={{ returnTo }}
         >
@@ -189,6 +188,11 @@ export function AccountPage() {
           message={sessionError ? "Could not verify your session." : "Checking your session…"}
           onRetry={sessionError ? retrySession : undefined}
         />
+      )}
+      {user?.role === "admin" && (
+        <Link className="auth-panel__manage" to="/admin/products">
+          Manage products
+        </Link>
       )}
       <div className="auth-panel__actions">
         <button className="auth-panel__button" type="button" onClick={signOut}>
